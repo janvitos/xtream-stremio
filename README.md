@@ -3,7 +3,8 @@
 A small self-hosted [Stremio](https://www.stremio.com/) addon that adds the movies and series of your
 Xtream Codes account as **stream sources on Stremio's own title pages**. You keep browsing with
 Stremio's catalogs and recommendations; when you open a title your provider carries, its copies show
-up in the stream list next to your other sources.
+up in the stream list next to your other sources. Each copy shows its language tag and, when the
+provider gives it, its resolution and HDR (for example `4K · Dolby Vision` or `1080p`).
 
 One file, no dependencies, with a small settings page. Optional: with ffmpeg installed, a quality
 limit per device (Up to 1080p / Up to 720p) so copies a device can't play (4K, HEVC, HDR,

@@ -209,10 +209,19 @@ function streamObj(tag, name, detail, url, bingeGroup) {
   // makes it reject the whole response ("duplicate field `description`").
   return {
     name: `Xtream\n${tag}`,
-    description: `${name}\n${detail}`,
+    description: detail ? `${name}\n${detail}` : name,
     url,
     behaviorHints: { notWebReady: true, ...(bingeGroup ? { bingeGroup } : {}) },
   };
+}
+
+// "4K · HDR", from the provider's details; empty when it gives none. Named by width, so cropped
+// widescreen copies (1920x1040) still read as 1080p.
+function videoLabel(mi) {
+  if (!mi) return "";
+  const res = mi.w >= 3200 ? "4K" : mi.w >= 1800 ? "1080p" : mi.w >= 1200 ? "720p" : "SD";
+  const hdr = mi.dv != null ? "Dolby Vision" : /smpte2084|arib-std-b67/.test(mi.trc) ? "HDR" : "";
+  return hdr ? `${res} · ${hdr}` : res;
 }
 
 // ctx: { q: "original" | "1080" | "720", base: this addon's public origin }
@@ -233,14 +242,14 @@ async function streamsFor(type, id, ctx = { q: "original" }) {
   const limited = (k, sid, ext, mi) => {
     const L = Number(ctx.q), token = sign({ k, i: sid, e: ext, q: L });
     return fits(mi, L)
-      ? { url: `${ctx.base}/p/${token}/video.${ext}`, detail: String(ext).toUpperCase() }
+      ? { url: `${ctx.base}/p/${token}/video.${ext}`, detail: videoLabel(mi) }
       : { url: `${ctx.base}/p/${token}/index.m3u8`, detail: `Converted · up to ${L}p` };
   };
 
   if (type === "movie") {
     const rows = pick(copies(index.movies, found.movie), 3);
-    if (ctx.q === "original") return rows.map(([sid, ext, name, tag]) => streamObj(tag, name, String(ext).toUpperCase(), `${base}/movie/${cred}/${sid}.${ext}`));
     const infos = await Promise.all(rows.map(([sid]) => vodMedia(sid)));
+    if (ctx.q === "original") return rows.map(([sid, ext, name, tag], i) => streamObj(tag, name, videoLabel(infos[i]), `${base}/movie/${cred}/${sid}.${ext}`));
     return rows.map(([sid, ext, name, tag], i) => { const l = limited("movie", sid, ext, infos[i]); return streamObj(tag, name, l.detail, l.url); });
   }
   if (type === "series" && season && episode) {
@@ -253,7 +262,7 @@ async function streamsFor(type, id, ctx = { q: "original" }) {
           try {
             const ep = (await episodesOf(sid))[key];
             if (!ep) return null;
-            if (ctx.q === "original") return streamObj(tag, name, String(ep[1]).toUpperCase(), `${base}/series/${cred}/${ep[0]}.${ep[1]}`, `xtream-${sid}`);
+            if (ctx.q === "original") return streamObj(tag, name, videoLabel(ep[2]), `${base}/series/${cred}/${ep[0]}.${ep[1]}`, `xtream-${sid}`);
             const l = limited("series", ep[0], ep[1], ep[2]);
             return streamObj(tag, name, l.detail, l.url, `xtream-${sid}-${ctx.q}`);
           } catch (e) {
